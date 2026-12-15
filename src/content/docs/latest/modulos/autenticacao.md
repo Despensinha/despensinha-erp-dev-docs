@@ -606,6 +606,78 @@ Alguns componentes de dropdown, modal e seleção usam `React.JSX.Element` em ve
 | Label que aceita texto ou componente | `string | React.JSX.Element` |
 | Importação de tipo em modal | `type JSX` de `react` |
 
+## Autenticação na criação de ocorrência de venda
+
+A página `CreateOccurrencePage` usa a autenticação para controlar o acesso à edição de itens da ocorrência e para vincular as ações da interface ao item selecionado na lista. O estado local trabalha com o índice da linha selecionada, e não com a identidade do item, para manter a referência alinhada à coleção renderizada pela tabela.
+
+### Arquivo principal
+
+| Arquivo | Responsabilidade |
+|---------|-----------------|
+| `src/app/pages/sales/occurrence/CreateOccurrencePage.tsx` | Criação da ocorrência, edição e remoção de itens da lista |
+
+### Estado local relacionado à seleção
+
+| Estado | Tipo | Responsabilidade |
+|--------|------|-----------------|
+| `selectedItemIndex` | `number \| null` | Índice da linha selecionada para edição ou remoção |
+| `isEditItemModalVisible` | `boolean` | Controle do modal de edição do item |
+| `isRemoveProductModalVisible` | `boolean` | Controle do modal de remoção do item |
+
+O item selecionado é derivado diretamente do array do formulário:
+
+| Expressão | Responsabilidade |
+|-----------|-----------------|
+| `selectedItemIndex === null ? null : formik.values.items?.[selectedItemIndex]` | Resolve o item ativo a partir do índice selecionado |
+
+### Fluxo de edição de item
+
+1. O usuário clica em `EditButton` na célula de ação.
+2. `handleOnEditItemClick(row.index)` grava o índice da linha em `selectedItemIndex`.
+3. O modal de edição usa o item resolvido por índice como referência de contexto.
+4. `handleEditItem(editedItem)` valida se existe índice selecionado.
+5. O componente percorre `formik.values.items` com `map` e substitui apenas a posição correspondente.
+6. Antes da gravação, o fluxo verifica colisão de código de barras em toda a lista, exceto no índice atual.
+7. `formik.setFieldValue('items', updatedItems)` sincroniza a lista com o formulário.
+
+### Validação de colisão de produto
+
+| Regra | Descrição |
+|-------|-------------|
+| Comparação por `gtin_ean` | Evita duplicidade de produto na lista |
+| Exclusão da linha atual | O item em edição não participa da validação contra si mesmo |
+| Erro de validação | `SystemNotification.error('Produto já existe na lista')` interrompe a gravação |
+
+### Fluxo de remoção de item
+
+1. O usuário clica em `DeleteButton` na célula de ação.
+2. `handleOnRemoveItemClick(row.index)` grava o índice selecionado.
+3. O modal de remoção confirma ou cancela a operação.
+4. `handleRemoveItemModalClose(shouldRemove)` remove o item apenas quando a confirmação é positiva.
+5. O filtro usa `itemIndex !== selectedItemIndex` para reconstruir a lista restante.
+6. `formik.setFieldValue('items', remainingItems)` atualiza o formulário com a coleção final.
+
+### Botões da coluna de ação
+
+| Componente | Responsabilidade |
+|------------|-----------------|
+| `EditButton` | Abre o modal de edição da linha selecionada |
+| `DeleteButton` | Abre o modal de remoção da linha selecionada |
+| `canIncludeOccurrence` | Controla a exibição das ações disponíveis |
+
+### Estrutura da lista de itens
+
+| Campo | Tipo | Uso no fluxo |
+|-------|------|--------------|
+| `items` | `SalesOccurrenceItemDto[]` | Coleção principal do formulário |
+| `row.index` | `number` | Referência estável da linha na tabela |
+| `gtin_ean` | `string` | Chave de negócio para validação de duplicidade |
+| `id` | `string` | Identificador do item para o payload do formulário |
+
+### Relação com a autenticação
+
+O acesso às ações da ocorrência depende da sessão autenticada e das permissões disponíveis para o usuário. A página lê o contexto de autenticação e habilita a interação de edição e remoção somente quando a regra de acesso da tela permite operação sobre a lista.
+
 ## Veja Também
 
 - [Error Handling](/arquitetura/error-handling/) — Tratamento centralizado de erros, incluindo erros de autenticação
